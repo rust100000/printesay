@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高并发·高可用·高性能 网络架构图</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a2332;
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+            --accent-green: #10b981;
+            --accent-purple: #8b5cf6;
+            --accent-orange: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-pink: #ec4899;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border-color: #334155;
+            --glow-blue: rgba(59, 130, 246, 0.5);
+            --glow-cyan: rgba(6, 182, 212, 0.5);
+            --glow-green: rgba(16, 185, 129, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* 动态背景 */
+        .bg-pattern {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(ellipse 80% 50% at 50% -20%, rgba(59, 130, 246, 0.15), transparent),
+                radial-gradient(ellipse 60% 40% at 100% 100%, rgba(139, 92, 246, 0.1), transparent),
+                radial-gradient(ellipse 50% 30% at 0% 80%, rgba(6, 182, 212, 0.1), transparent);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(59, 130, 246, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(59, 130, 246, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        /* 标题区域 */
+        header {
+            text-align: center;
+            margin-bottom: 60px;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 16px;
+            letter-spacing: 2px;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+
+        .badge.blue { border-color: var(--accent-blue); color: var(--accent-blue); }
+        .badge.green { border-color: var(--accent-green); color: var(--accent-green); }
+        .badge.purple { border-color: var(--accent-purple); color: var(--accent-purple); }
+
+        /* 架构层 */
+        .architecture {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        .layer {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 24px;
+            position: relative;
+            overflow: hidden;
+            animation: fadeInUp 0.6s ease-out backwards;
+        }
+
+        .layer::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--layer-color), transparent);
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .layer:nth-child(1) { animation-delay: 0.1s; --layer-color: var(--accent-cyan); }
+        .layer:nth-child(2) { animation-delay: 0.2s; --layer-color: var(--accent-blue); }
+        .layer:nth-child(3) { animation-delay: 0.3s; --layer-color: var(--accent-purple); }
+        .layer:nth-child(4) { animation-delay: 0.4s; --layer-color: var(--accent-green); }
+        .layer:nth-child(5) { animation-delay: 0.5s; --layer-color: var(--accent-orange); }
+        .layer:nth-child(6) { animation-delay: 0.6s; --layer-color: var(--accent-red); }
+        .layer:nth-child(7) { animation-delay: 0.7s; --layer-color: var(--accent-pink); }
+
+        .layer-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .layer-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, var(--layer-color), transparent);
+            border: 1px solid var(--layer-color);
+        }
+
+        .layer-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--layer-color);
+        }
+
+        .layer-desc {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        /* 节点容器 */
+        .nodes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            justify-content: center;
+        }
+
+        .node {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px 24px;
+            min-width: 160px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .node:hover {
+            transform: translateY(-4px);
+            border-color: var(--layer-color);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), 0 0 20px var(--layer-color);
+        }
+
+        .node-icon {
+            font-size: 2rem;
+            margin-bottom: 8px;
+        }
+
+        .node-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.95rem;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .node-info {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .node-cluster {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+            justify-content: center;
+        }
+
+        .cluster-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            animation: pulse 2s infinite;
+        }
+
+        .cluster-dot:nth-child(2) { animation-delay: 0.3s; }
+        .cluster-dot:nth-child(3) { animation-delay: 0.6s; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.8); }
+        }
+
+        /* 连接线动画 */
+        .connection-wrapper {
+            display: flex;
+            justify-content: center;
+            padding: 10px 0;
+        }
+
+        .connection {
+            width: 4px;
+            height: 40px;
+            background: linear-gradient(180deg, var(--accent-blue), var(--accent-cyan));
+            position: relative;
+            border-radius: 2px;
+        }
+
+        .connection::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, white, transparent);
+            animation: dataFlow 1.5s infinite;
+            border-radius: 2px;
+        }
+
+        @keyframes dataFlow {
+            0% { transform: translateY(-100%); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translateY(100%); opacity: 0; }
+        }
+
+        /* 多节点连接 */
+        .multi-connection {
+            display: flex;
+            justify-content: center;
+            gap: 100px;
+            padding: 10px 0;
+        }
+
+        /* 特性标签 */
+        .features {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 16px;
+            justify-content: center;
+        }
+
+        .feature-tag {
+            padding: 4px 12px;
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 4px;
+            font-size: 0.75rem;
+            color: var(--accent-blue);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .feature-tag.green {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: rgba(16, 185, 129, 0.3);
+            color: var(--accent-green);
+        }
+
+        .feature-tag.purple {
+            background: rgba(139, 92, 246, 0.1);
+            border-color: rgba(139, 92, 246, 0.3);
+            color: var(--accent-purple);
+        }
+
+        .feature-tag.orange {
+            background: rgba(245, 158, 11, 0.1);
+            border-color: rgba(245, 158, 11, 0.3);
+            color: var(--accent-orange);
+        }
+
+        /* 侧边监控面板 */
+        .monitoring-panel {
+            position: fixed;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            width: 200px;
+            animation: slideInRight 0.8s ease-out 0.5s backwards;
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateY(-50%) translateX(50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(-50%) translateX(0);
+            }
+        }
+
+        .monitoring-title {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .monitoring-title::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .metric {
+            margin-bottom: 16px;
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.5rem;
+            font-weight: 500;
+        }
+
+        .metric-value.blue { color: var(--accent-blue); }
+        .metric-value.green { color: var(--accent-green); }
+        .metric-value.orange { color: var(--accent-orange); }
+
+        .metric-bar {
+            height: 4px;
+            background: var(--bg-secondary);
+            border-radius: 2px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .metric-bar-fill {
+            height: 100%;
+            border-radius: 2px;
+            animation: fillBar 2s ease-out forwards;
+        }
+
+        @keyframes fillBar {
+            from { width: 0; }
+        }
+
+        /* 图例 */
+        .legend {
+            margin-top: 40px;
+            padding: 24px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .legend-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+        }
+
+        /* 响应式 */
+        @media (max-width: 1200px) {
+            .monitoring-panel {
+                display: none;
+            }
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .nodes {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .node {
+                width: 100%;
+                max-width: 280px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-pattern"></div>
+    <div class="grid-overlay"></div>
+    
+    <div class="container">
+        <header>
+            <h1>🏗️ 高并发·高可用·高性能 网络架构</h1>
+            <div class="subtitle">
+                <span class="badge blue">⚡ 高并发 100W+ QPS</span>
+                <span class="badge green">🛡️ 高可用 99.99% SLA</span>
+                <span class="badge purple">🚀 高性能 <10ms 延迟</span>
+            </div>
+        </header>
+
+        <div class="architecture">
+            <!-- 用户层 -->
+            <div class="layer">
+                <div class="layer-header">
+                    <div class="layer-icon">👥</div>
+                    <div>
+                        <div class="layer-title">客户端层 / Client Layer</div>
+                        <div class="layer-desc">全球分布式接入，智能DNS调度</div>
+                    </div>
+                </div>
+                <div class="nodes">
+                    <div class="node">
+                        <div class="node-icon">🌐</div>
+                        <div class="node-name">DNS 智能解析</div>
+                        <div class="node-info">GeoDNS / Route53</div>
+                        <div class="features">
+                            <span class="feature-tag">故障切换</span>
+                            <span class="feature-tag green">健康检查</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">🌍</div>
+                        <div class="node-name">CDN 加速节点</div>
+                        <div class="node-info">CloudFlare / Akamai</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">边缘缓存</span>
+                            <span class="feature-tag purple">DDoS防护</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">📱</div>
+                        <div class="node-name">客户端 SDK</div>
+                        <div class="node-info">Web / iOS / Android</div>
+                        <div class="features">
+                            <span class="feature-tag">本地缓存</span>
+                            <span class="feature-tag orange">重试机制</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="connection-wrapper">
+                <div class="connection"></div>
+            </div>
+
+            <!-- 接入层 -->
+            <div class="layer">
+                <div class="layer-header">
+                    <div class="layer-icon">🔀</div>
+                    <div>
+                        <div class="layer-title">接入层 / Access Layer</div>
+                        <div class="layer-desc">四层/七层负载均衡，流量分发</div>
+                    </div>
+                </div>
+                <div class="nodes">
+                    <div class="node">
+                        <div class="node-icon">⚖️</div>
+                        <div class="node-name">LVS / F5</div>
+                        <div class="node-info">L4 负载均衡</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">DPDK加速</span>
+                            <span class="feature-tag green">主备切换</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">🔄</div>
+                        <div class="node-name">Nginx / HAProxy</div>
+                        <div class="node-info">L7 负载均衡集群</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">SSL卸载</span>
+                            <span class="feature-tag purple">限流熔断</span>
+                            <span class="feature-tag orange">会话保持</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">🛡️</div>
+                        <div class="node-name">WAF 防火墙</div>
+                        <div class="node-info">Web应用防护</div>
+                        <div class="features">
+                            <span class="feature-tag">SQL注入防护</span>
+                            <span class="feature-tag green">XSS防护</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="connection-wrapper">
+                <div class="connection"></div>
+            </div>
+
+            <!-- 网关层 -->
+            <div class="layer">
+                <div class="layer-header">
+                    <div class="layer-icon">🚪</div>
+                    <div>
+                        <div class="layer-title">网关层 / Gateway Layer</div>
+                        <div class="layer-desc">API网关，统一入口，协议转换</div>
+                    </div>
+                </div>
+                <div class="nodes">
+                    <div class="node">
+                        <div class="node-icon">🌉</div>
+                        <div class="node-name">API Gateway</div>
+                        <div class="node-info">Kong / APISIX / Spring Cloud Gateway</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">路由分发</span>
+                            <span class="feature-tag green">鉴权认证</span>
+                            <span class="feature-tag purple">协议转换</span>
+                            <span class="feature-tag orange">限流降级</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">📋</div>
+                        <div class="node-name">注册中心</div>
+                        <div class="node-info">Nacos / Consul / Eureka</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">服务发现</span>
+                            <span class="feature-tag green">配置中心</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">⚙️</div>
+                        <div class="node-name">配置中心</div>
+                        <div class="node-info">Apollo / Nacos Config</div>
+                        <div class="features">
+                            <span class="feature-tag">动态配置</span>
+                            <span class="feature-tag purple">灰度发布</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="connection-wrapper">
+                <div class="connection"></div>
+            </div>
+
+            <!-- 服务层 -->
+            <div class="layer">
+                <div class="layer-header">
+                    <div class="layer-icon">⚙️</div>
+                    <div>
+                        <div class="layer-title">服务层 / Service Layer</div>
+                        <div class="layer-desc">微服务集群，业务逻辑处理</div>
+                    </div>
+                </div>
+                <div class="nodes">
+                    <div class="node">
+                        <div class="node-icon">👤</div>
+                        <div class="node-name">用户服务</div>
+                        <div class="node-info">User Service × N</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">🛒</div>
+                        <div class="node-name">订单服务</div>
+                        <div class="node-info">Order Service × N</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">📦</div>
+                        <div class="node-name">商品服务</div>
+                        <div class="node-info">Product Service × N</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">💳</div>
+                        <div class="node-name">支付服务</div>
+                        <div class="node-info">Payment Service × N</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">📨</div>
+                        <div class="node-name">通知服务</div>
+                        <div class="node-info">Notification Service × N</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="features" style="margin-top: 20px;">
+                    <span class="feature-tag">Docker容器化</span>
+                    <span class="feature-tag green">K8s编排</span>
+                    <span class="feature-tag purple">Service Mesh</span>
+                    <span class="feature-tag orange">弹性伸缩HPA</span>
+                </div>
+            </div>
+
+            <div class="multi-connection">
+                <div class="connection"></div>
+                <div class="connection"></div>
+                <div class="connection"></div>
+            </div>
+
+            <!-- 缓存与消息层 -->
+            <div class="layer">
+                <div class="layer-header">
+                    <div class="layer-icon">💾</div>
+                    <div>
+                        <div class="layer-title">缓存与消息层 / Cache & Message Layer</div>
+                        <div class="layer-desc">分布式缓存，异步消息解耦</div>
+                    </div>
+                </div>
+                <div class="nodes">
+                    <div class="node">
+                        <div class="node-icon">🔴</div>
+                        <div class="node-name">Redis Cluster</div>
+                        <div class="node-info">分布式缓存集群</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">主从复制</span>
+                            <span class="feature-tag green">哨兵模式</span>
+                            <span class="feature-tag purple">数据分片</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">📮</div>
+                        <div class="node-name">Kafka / RocketMQ</div>
+                        <div class="node-info">消息队列集群</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">异步解耦</span>
+                            <span class="feature-tag orange">削峰填谷</span>
+                            <span class="feature-tag green">消息持久化</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">🔍</div>
+                        <div class="node-name">Elasticsearch</div>
+                        <div class="node-info">全文检索集群</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">分布式搜索</span>
+                            <span class="feature-tag purple">日志分析</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="connection-wrapper">
+                <div class="connection"></div>
+            </div>
+
+            <!-- 数据层 -->
+            <div class="layer">
+                <div class="layer-header">
+                    <div class="layer-icon">🗄️</div>
+                    <div>
+                        <div class="layer-title">数据层 / Data Layer</div>
+                        <div class="layer-desc">分布式数据库，读写分离，分库分表</div>
+                    </div>
+                </div>
+                <div class="nodes">
+                    <div class="node">
+                        <div class="node-icon">🐬</div>
+                        <div class="node-name">MySQL 集群</div>
+                        <div class="node-info">主从复制 + MHA</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">读写分离</span>
+                            <span class="feature-tag green">分库分表</span>
+                            <span class="feature-tag purple">ShardingSphere</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">🐘</div>
+                        <div class="node-name">PostgreSQL</div>
+                        <div class="node-info">主从 + Citus</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">复杂查询</span>
+                            <span class="feature-tag orange">分布式</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">🍃</div>
+                        <div class="node-name">MongoDB</div>
+                        <div class="node-info">分片集群 Sharding</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">文档存储</span>
+                            <span class="feature-tag green">水平扩展</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">⏱️</div>
+                        <div class="node-name">TiDB / CockroachDB</div>
+                        <div class="node-info">NewSQL 分布式数据库</div>
+                        <div class="node-cluster">
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                            <span class="cluster-dot"></span>
+                        </div>
+                        <div class="features">
+                            <span class="feature-tag">HTAP</span>
+                            <span class="feature-tag purple">强一致性</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 监控运维层 -->
+            <div class="layer" style="margin-top: 40px; border-color: var(--accent-cyan);">
+                <div class="layer-header">
+                    <div class="layer-icon" style="background: linear-gradient(135deg, var(--accent-cyan), transparent); border-color: var(--accent-cyan);">📊</div>
+                    <div>
+                        <div class="layer-title" style="color: var(--accent-cyan);">可观测性层 / Observability Layer</div>
+                        <div class="layer-desc">全链路监控、日志采集、告警系统</div>
+                    </div>
+                </div>
+                <div class="nodes">
+                    <div class="node">
+                        <div class="node-icon">📈</div>
+                        <div class="node-name">Prometheus</div>
+                        <div class="node-info">指标采集 + Grafana</div>
+                        <div class="features">
+                            <span class="feature-tag">时序指标</span>
+                            <span class="feature-tag green">自动告警</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">📝</div>
+                        <div class="node-name">ELK Stack</div>
+                        <div class="node-info">日志采集分析</div>
+                        <div class="features">
+                            <span class="feature-tag">集中日志</span>
+                            <span class="feature-tag purple">实时搜索</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">🔗</div>
+                        <div class="node-name">Jaeger / Zipkin</div>
+                        <div class="node-info">分布式链路追踪</div>
+                        <div class="features">
+                            <span class="feature-tag">调用链</span>
+                            <span class="feature-tag orange">性能分析</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">🚨</div>
+                        <div class="node-name">AlertManager</div>
+                        <div class="node-info">告警通知中心</div>
+                        <div class="features">
+                            <span class="feature-tag">多渠道</span>
+                            <span class="feature-tag green">告警收敛</span>
+                        </div>
+                    </div>
+                    <div class="node">
+                        <div class="node-icon">🔧</div>
+                        <div class="node-name">Ansible / Terraform</div>
+                        <div class="node-info">自动化运维</div>
+                        <div class="features">
+                            <span class="feature-tag">IaC</span>
+                            <span class="feature-tag purple">CI/CD</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 图例 -->
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-icon" style="background: rgba(16, 185, 129, 0.2); border: 1px solid var(--accent-green);">
+                    <span class="cluster-dot" style="animation: none;"></span>
+                </div>
+                <span>节点健康运行</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-icon" style="background: rgba(59, 130, 246, 0.2);">🔄</div>
+                <span>负载均衡</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-icon" style="background: rgba(139, 92, 246, 0.2);">📦</div>
+                <span>容器化部署</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-icon" style="background: rgba(245, 158, 11, 0.2);">⚡</div>
+                <span>高性能组件</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-icon" style="background: rgba(6, 182, 212, 0.2);">🛡️</div>
+                <span>安全防护</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 侧边监控面板 -->
+    <div class="monitoring-panel">
+        <div class="monitoring-title">实时监控</div>
+        
+        <div class="metric">
+            <div class="metric-label">当前 QPS</div>
+            <div class="metric-value blue" id="qps">0</div>
+            <div class="metric-bar">
+                <div class="metric-bar-fill" style="width: 75%; background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan));"></div>
+            </div>
+        </div>
+        
+        <div class="metric">
+            <div class="metric-label">可用性</div>
+            <div class="metric-value green" id="availability">99.99%</div>
+            <div class="metric-bar">
+                <div class="metric-bar-fill" style="width: 99.99%; background: var(--accent-green);"></div>
+            </div>
+        </div>
+        
+        <div class="metric">
+            <div class="metric-label">平均延迟</div>
+            <div class="metric-value orange" id="latency">0ms</div>
+            <div class="metric-bar">
+                <div class="metric-bar-fill" style="width: 15%; background: var(--accent-orange);"></div>
+            </div>
+        </div>
+        
+        <div class="metric">
+            <div class="metric-label">节点数量</div>
+            <div class="metric-value" style="color: var(--accent-purple);">128</div>
+        </div>
+    </div>
+
+    <script>
+        // 模拟实时数据更新
+        function animateValue(id, start, end, duration, suffix = '') {
+            const obj = document.getElementById(id);
+            const range = end - start;
+            const startTime = performance.now();
+            
+            function update(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                const current = Math.floor(start + range * easeOut);
+                obj.textContent = current.toLocaleString() + suffix;
+                
+                if (progress < 1) {
+                    requestAnimationFrame(update);
+                }
+            }
+            
+            requestAnimationFrame(update);
+        }
+
+        // 启动动画
+        setTimeout(() => {
+            animateValue('qps', 0, 856432, 2000);
+            animateValue('latency', 0, 8, 1500, 'ms');
+        }, 500);
+
+        // 持续更新 QPS
+        setInterval(() => {
+            const baseQPS = 856432;
+            const variation = Math.floor(Math.random() * 10000) - 5000;
+            document.getElementById('qps').textContent = (baseQPS + variation).toLocaleString();
+        }, 2000);
+
+        // 节点悬停效果
+        document.querySelectorAll('.node').forEach(node => {
+            node.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateY(-4px) scale(1.02)';
+            });
+            node.addEventListener('mouseleave', function() {
+                this.style.transform = '';
+            });
+        });
+    </script>
+</body>
+</html>
